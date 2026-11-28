@@ -19,7 +19,7 @@ namespace network.alicelab.unityutils.editor.modules
                 root.Add(Text(issue.Description));
                 if (issue.Target != null) root.Add(new Button(() => context.Select(issue.Target)) { text = "対象を選択" });
             }
-            if (root.childCount == 2) root.Add(Text("現在の検査範囲では問題は検出されませんでした。"));
+            if (root.contentContainer.childCount == 0) root.Add(Text("現在の検査範囲では問題は検出されませんでした。"));
             return root;
         }
     }
@@ -54,7 +54,7 @@ namespace network.alicelab.unityutils.editor.modules
         {
             var root = base.CreateGUI(context);
             if (context.Avatar?.ExpressionParameters is VRCExpressionParameters parameters)
-                root.Insert(2, Text($"同期Parameter使用量: {parameters.CalcTotalCost()} / {VRCExpressionParameters.MAX_PARAMETER_COST} bit"));
+                root.Insert(0, Text($"同期Parameter使用量: {parameters.CalcTotalCost()} / {VRCExpressionParameters.MAX_PARAMETER_COST} bit"));
             return root;
         }
     }
