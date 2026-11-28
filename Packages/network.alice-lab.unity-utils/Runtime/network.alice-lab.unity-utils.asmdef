@@ -1,0 +1,14 @@
+{
+    "name": "network.alice-lab.unity-utils",
+    "rootNamespace": "network.alicelab.unityutils",
+    "references": [],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": false,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

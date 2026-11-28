@@ -1,0 +1,7 @@
+{
+  "name": "network.alice-lab.unity-utils.core.editor",
+  "rootNamespace": "network.alicelab.unityutils",
+  "references": ["network.alice-lab.unity-utils"],
+  "includePlatforms": ["Editor"],
+  "autoReferenced": true
+}

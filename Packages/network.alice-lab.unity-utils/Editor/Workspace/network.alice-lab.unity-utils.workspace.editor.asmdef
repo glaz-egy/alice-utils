@@ -1,0 +1,13 @@
+{
+    "name":  "network.alice-lab.unity-utils.workspace.editor",
+    "rootNamespace":  "network.alicelab.unityutils.workspace",
+    "references":  [
+                       "network.alice-lab.unity-utils.core.editor",
+                       "network.alice-lab.unity-utils.modules.api.editor",
+                       "network.alice-lab.unity-utils.modules.editor"
+                   ],
+    "includePlatforms":  [
+                             "Editor"
+                         ],
+    "autoReferenced":  true
+}

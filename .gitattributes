@@ -1,0 +1,2 @@
+# Preserve package and Unity metadata bytes across Windows and Linux checkouts.
+/Packages/** -text

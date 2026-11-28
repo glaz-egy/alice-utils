@@ -1,0 +1,6 @@
+{
+  "name": "network.alice-lab.world-utils.editor",
+  "references": ["network.alice-lab.unity-utils.workspace.editor", "network.alice-lab.unity-utils.modules.api.editor"],
+  "includePlatforms": ["Editor"],
+  "autoReferenced": true
+}

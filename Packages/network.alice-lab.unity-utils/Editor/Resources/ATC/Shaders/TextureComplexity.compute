@@ -1,0 +1,197 @@
+#pragma kernel CSAccumulate
+#pragma kernel CSDct
+
+Texture2D<float4> _Source;
+
+RWStructuredBuffer<int> _ScalarAccum; // see ScalarAccumIndex layout in GpuComplexityAnalyzer.cs
+RWStructuredBuffer<int> _GlcmMatrix; // 16x16
+RWStructuredBuffer<int> _Histogram; // 256 bins
+RWStructuredBuffer<int> _BlockSum;
+RWStructuredBuffer<int> _BlockSumSq;
+RWStructuredBuffer<int> _BlockCount;
+StructuredBuffer<float> _DctBasis; // 8x8 flattened
+
+int _Width;
+int _Height;
+int _BlocksX;
+int _IsNormalMap;
+float _DctNormalizer;
+
+#define FIXED_SCALE 256.0
+#define GLCM_LEVELS 16
+#define HIST_BINS 256
+#define BLOCK_SIZE 16
+#define DCT_BLOCK_SIZE 8
+
+float Luminance(float3 c)
+{
+    return dot(c, float3(0.2126, 0.7152, 0.0722));
+}
+
+float3 DecodeNormal(float4 c)
+{
+    float3 v = c.rgb * 2.0 - 1.0;
+    float sqrMag = dot(v, v);
+    if (sqrMag < 1e-6)
+    {
+        return float3(0, 0, 1);
+    }
+    return v / sqrt(sqrMag);
+}
+
+[numthreads(8, 8, 1)]
+void CSAccumulate(uint3 id : SV_DispatchThreadID)
+{
+    int x = (int)id.x;
+    int y = (int)id.y;
+    if (x >= _Width || y >= _Height)
+    {
+        return;
+    }
+
+    float4 center = _Source.Load(int3(x, y, 0));
+
+    if (_IsNormalMap != 0)
+    {
+        float3 n = DecodeNormal(center);
+        float variationSum = 0;
+        int sampleCount = 0;
+
+        if (x > 0)
+        {
+            float3 n2 = DecodeNormal(_Source.Load(int3(x - 1, y, 0)));
+            variationSum += 1.0 - dot(n, n2);
+            sampleCount++;
+        }
+        if (x < _Width - 1)
+        {
+            float3 n2 = DecodeNormal(_Source.Load(int3(x + 1, y, 0)));
+            variationSum += 1.0 - dot(n, n2);
+            sampleCount++;
+        }
+        if (y > 0)
+        {
+            float3 n2 = DecodeNormal(_Source.Load(int3(x, y - 1, 0)));
+            variationSum += 1.0 - dot(n, n2);
+            sampleCount++;
+        }
+        if (y < _Height - 1)
+        {
+            float3 n2 = DecodeNormal(_Source.Load(int3(x, y + 1, 0)));
+            variationSum += 1.0 - dot(n, n2);
+            sampleCount++;
+        }
+
+        if (sampleCount > 0)
+        {
+            InterlockedAdd(_ScalarAccum[15], (int)round((variationSum / sampleCount) * FIXED_SCALE));
+            InterlockedAdd(_ScalarAccum[16], 1);
+        }
+        return;
+    }
+
+    float lum = Luminance(center.rgb);
+
+    InterlockedAdd(_ScalarAccum[4], (int)round(center.r * FIXED_SCALE));
+    InterlockedAdd(_ScalarAccum[5], (int)round(center.g * FIXED_SCALE));
+    InterlockedAdd(_ScalarAccum[6], (int)round(center.b * FIXED_SCALE));
+    InterlockedAdd(_ScalarAccum[7], (int)round(center.r * center.r * FIXED_SCALE));
+    InterlockedAdd(_ScalarAccum[8], (int)round(center.g * center.g * FIXED_SCALE));
+    InterlockedAdd(_ScalarAccum[9], (int)round(center.b * center.b * FIXED_SCALE));
+    InterlockedAdd(_ScalarAccum[10], 1);
+
+    int bin = clamp((int)(saturate(lum) * HIST_BINS), 0, HIST_BINS - 1);
+    InterlockedAdd(_Histogram[bin], 1);
+
+    int blockX = x / BLOCK_SIZE;
+    int blockY = y / BLOCK_SIZE;
+    int blockIndex = blockY * _BlocksX + blockX;
+    InterlockedAdd(_BlockSum[blockIndex], (int)round(lum * FIXED_SCALE));
+    InterlockedAdd(_BlockSumSq[blockIndex], (int)round(lum * lum * FIXED_SCALE));
+    InterlockedAdd(_BlockCount[blockIndex], 1);
+
+    if (x > 0 && y > 0 && x < _Width - 1 && y < _Height - 1)
+    {
+        float tl = Luminance(_Source.Load(int3(x - 1, y - 1, 0)).rgb);
+        float tc = Luminance(_Source.Load(int3(x, y - 1, 0)).rgb);
+        float tr = Luminance(_Source.Load(int3(x + 1, y - 1, 0)).rgb);
+        float ml = Luminance(_Source.Load(int3(x - 1, y, 0)).rgb);
+        float mr = Luminance(_Source.Load(int3(x + 1, y, 0)).rgb);
+        float bl = Luminance(_Source.Load(int3(x - 1, y + 1, 0)).rgb);
+        float bc = Luminance(_Source.Load(int3(x, y + 1, 0)).rgb);
+        float br = Luminance(_Source.Load(int3(x + 1, y + 1, 0)).rgb);
+
+        float gx = (tr + 2.0 * mr + br) - (tl + 2.0 * ml + bl);
+        float gy = (bl + 2.0 * bc + br) - (tl + 2.0 * tc + tr);
+        float mag = sqrt(gx * gx + gy * gy);
+
+        InterlockedAdd(_ScalarAccum[0], (int)round(mag * FIXED_SCALE));
+        InterlockedAdd(_ScalarAccum[1], 1);
+
+        float gradient = abs(mr - ml) + abs(bc - tc);
+        if (gradient > 0.08)
+        {
+            InterlockedAdd(_ScalarAccum[11], 1);
+        }
+        InterlockedAdd(_ScalarAccum[12], 1);
+    }
+
+    const int STEP = 4;
+    if (x < _Width - STEP && y < _Height - STEP)
+    {
+        float right = Luminance(_Source.Load(int3(x + STEP, y, 0)).rgb);
+        float down = Luminance(_Source.Load(int3(x, y + STEP, 0)).rgb);
+        InterlockedAdd(_ScalarAccum[2], (int)round((abs(right - lum) + abs(down - lum)) * FIXED_SCALE));
+        InterlockedAdd(_ScalarAccum[3], 1);
+    }
+
+    if (x < _Width - 1)
+    {
+        float lumRight = Luminance(_Source.Load(int3(x + 1, y, 0)).rgb);
+        int a = clamp((int)(saturate(lum) * GLCM_LEVELS), 0, GLCM_LEVELS - 1);
+        int b = clamp((int)(saturate(lumRight) * GLCM_LEVELS), 0, GLCM_LEVELS - 1);
+        InterlockedAdd(_GlcmMatrix[a * GLCM_LEVELS + b], 1);
+        InterlockedAdd(_GlcmMatrix[b * GLCM_LEVELS + a], 1);
+    }
+}
+
+groupshared float gs_Block[DCT_BLOCK_SIZE][DCT_BLOCK_SIZE];
+
+[numthreads(8, 8, 1)]
+void CSDct(uint3 groupId : SV_GroupID, uint3 threadId : SV_GroupThreadID)
+{
+    int u = (int)threadId.x;
+    int v = (int)threadId.y;
+    int bx = (int)groupId.x;
+    int by = (int)groupId.y;
+
+    int px = bx * DCT_BLOCK_SIZE + u;
+    int py = by * DCT_BLOCK_SIZE + v;
+
+    gs_Block[v][u] = Luminance(_Source.Load(int3(px, py, 0)).rgb);
+
+    GroupMemoryBarrierWithGroupSync();
+
+    if (u == 0 && v == 0)
+    {
+        return;
+    }
+
+    float sum = 0;
+    for (int y = 0; y < DCT_BLOCK_SIZE; y++)
+    {
+        for (int x = 0; x < DCT_BLOCK_SIZE; x++)
+        {
+            sum += gs_Block[y][x] * _DctBasis[u * DCT_BLOCK_SIZE + x] * _DctBasis[v * DCT_BLOCK_SIZE + y];
+        }
+    }
+
+    float energy = sum * sum * _DctNormalizer;
+    int fixedEnergy = (int)round(energy * FIXED_SCALE);
+
+    InterlockedAdd(_ScalarAccum[13], fixedEnergy);
+    if (u + v > 2)
+    {
+        InterlockedAdd(_ScalarAccum[14], fixedEnergy);
+    }
+}

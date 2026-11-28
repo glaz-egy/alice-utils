@@ -1,0 +1,9 @@
+{
+  "name": "network.alice-lab.world-utils.worlds.editor",
+  "references": ["network.alice-lab.world-utils.editor"],
+  "includePlatforms": ["Editor"],
+  "defineConstraints": ["ALICE_WORLDS_SDK"],
+  "versionDefines": [
+    { "name": "com.vrchat.worlds", "expression": "", "define": "ALICE_WORLDS_SDK" }
+  ]
+}

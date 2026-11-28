@@ -1,0 +1,35 @@
+{
+    "name":  "network.alice-lab.unity-utils.editor",
+    "rootNamespace":  "network.alicelab.unityutils.editor",
+    "references":  [
+                       "nadena.dev.ndmf",
+                       "nadena.dev.ndmf.runtime",
+                       "network.alice-lab.avatar-utils",
+                       "network.alice-lab.unity-utils",
+                       "network.alice-lab.unity-utils.core.editor",
+                       "network.alice-lab.unity-utils.modules.api.editor",
+                       "network.alice-lab.unity-utils.modules.editor",
+                       "network.alice-lab.unity-utils.workspace.editor",
+                       "VRC.SDK3A",
+                       "VRC.SDK3A.Editor"
+                   ],
+    "includePlatforms":  [
+                             "Editor"
+                         ],
+    "excludePlatforms":  [
+
+                         ],
+    "allowUnsafeCode":  false,
+    "overrideReferences":  false,
+    "precompiledReferences":  [
+
+                              ],
+    "autoReferenced":  false,
+    "defineConstraints":  [
+
+                          ],
+    "versionDefines":  [
+
+                       ],
+    "noEngineReferences":  false
+}

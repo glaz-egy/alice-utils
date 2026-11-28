@@ -1,0 +1,6 @@
+{
+  "name": "network.alice-lab.avatar-utils",
+  "rootNamespace": "network.alicelab.unityutils",
+  "references": ["network.alice-lab.unity-utils", "nadena.dev.ndmf.runtime"],
+  "autoReferenced": false
+}

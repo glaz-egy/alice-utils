@@ -1,0 +1,11 @@
+{
+  "name": "network.alice-lab.world-utils",
+  "version": "1.0.0",
+  "displayName": "Alice World Utils",
+  "description": "World workspace tools. No avatar SDK or NDMF dependency.",
+  "unity": "2022.3",
+  "dependencies": { "network.alice-lab.unity-utils": "2.1.0" },
+  "vpmDependencies": { "network.alice-lab.unity-utils": "2.1.0" },
+  "author": { "name": "Alice Lab" },
+  "license": "MIT"
+}
