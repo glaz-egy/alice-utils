@@ -5,6 +5,7 @@ using UnityEngine;
 using UnityEngine.UIElements;
 using network.alicelab.unityutils.editor.api;
 using network.alicelab.unityutils.editor.services;
+using network.alicelab.unityutils.workspace;
 
 namespace network.alicelab.unityutils.editor.modules
 {
@@ -18,12 +19,33 @@ namespace network.alicelab.unityutils.editor.modules
         public virtual bool IsAvailable(AvatarContext context) => context != null;
         public abstract VisualElement CreateGUI(AvatarToolModuleContext context);
         protected static Label Text(string value) => new Label(value) { style = { whiteSpace = WhiteSpace.Normal, marginBottom = 6 } };
-        protected static VisualElement Header(string title, string description)
+        protected static VisualElement Header(string title, string description) => new AvatarModulePage(title, description);
+    }
+
+    internal sealed class AvatarModulePage : VisualElement
+    {
+        private readonly VisualElement card;
+        public override VisualElement contentContainer => card;
+
+        internal AvatarModulePage(string title, string description)
         {
-            var root = new VisualElement();
-            root.Add(new Label(title) { style = { unityFontStyleAndWeight = FontStyle.Bold, fontSize = 18, marginBottom = 6 } });
-            root.Add(Text(description));
-            return root;
+            hierarchy.Add(new Label(title) { style =
+            {
+                unityFontStyleAndWeight = FontStyle.Bold, fontSize = WorkspaceWindow.PageTitleSize, marginBottom = 4
+            } });
+            hierarchy.Add(new Label(description) { style = { whiteSpace = WhiteSpace.Normal, marginBottom = 12 } });
+            var padding = WorkspaceWindow.CardPadding;
+            var border = WorkspaceWindow.SeparatorColor(EditorGUIUtility.isProSkin);
+            card = new VisualElement { name = "avatar-page-card", style =
+            {
+                backgroundColor = WorkspaceWindow.NavigationColor(EditorGUIUtility.isProSkin),
+                paddingLeft = padding.left, paddingRight = padding.right,
+                paddingTop = padding.top, paddingBottom = padding.bottom,
+                borderLeftWidth = 1, borderRightWidth = 1, borderTopWidth = 1, borderBottomWidth = 1,
+                borderLeftColor = border, borderRightColor = border, borderTopColor = border, borderBottomColor = border,
+                borderTopLeftRadius = 3, borderTopRightRadius = 3, borderBottomLeftRadius = 3, borderBottomRightRadius = 3
+            } };
+            hierarchy.Add(card);
         }
     }
 
@@ -62,7 +84,7 @@ namespace network.alicelab.unityutils.editor.modules
             if (context.Issues.Count == 0) { root.Add(Text("現在の検査範囲では問題は検出されませんでした。")); return root; }
             foreach (var issue in context.Issues)
             {
-                var row = new VisualElement { style = { marginBottom = 8, paddingLeft = 8, paddingTop = 6, paddingBottom = 6, borderBottomWidth = 1, borderBottomColor = new Color(.25f, .25f, .25f) } };
+                var row = new VisualElement { style = { marginBottom = 8, paddingLeft = 8, paddingTop = 6, paddingBottom = 6, borderBottomWidth = 1, borderBottomColor = WorkspaceWindow.SeparatorColor(EditorGUIUtility.isProSkin) } };
                 row.Add(new Label($"[{issue.Severity}] {issue.Title}") { style = { unityFontStyleAndWeight = FontStyle.Bold } });
                 row.Add(Text(issue.Description));
                 if (issue.Target != null) row.Add(new Button(() => context.Select(issue.Target)) { text = "対象を選択" });

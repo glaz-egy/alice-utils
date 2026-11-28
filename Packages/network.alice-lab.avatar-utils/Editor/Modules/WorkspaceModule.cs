@@ -40,8 +40,7 @@ namespace network.alicelab.unityutils.editor.modules
         public bool IsAvailable(AvatarContext context) => true;
         public VisualElement CreateGUI(AvatarToolModuleContext context)
         {
-            var root = new VisualElement();
-            root.Add(new Label(WorkspaceText.Get("workspaceDescription")));
+            var root = new AvatarModulePage(DisplayName, WorkspaceText.Get("workspaceDescription"));
             root.Add(new Button(WorkspaceWindow.Open) { text = WorkspaceText.Get("workspaceOpen") });
             return root;
         }

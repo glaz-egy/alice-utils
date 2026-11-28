@@ -110,18 +110,30 @@ namespace network.alicelab.unityutils.workspace
         [MenuItem("Tools/Alice Unity Utils/Open")]
         public static void OpenUnityUtils() => Open();
 
-        [MenuItem("Tools/Alice Unity Utils/Workspace")]
         public static void Open() => GetWindow<WorkspaceWindow>(WorkspaceText.Get("title"));
         public static IEnumerable<IWorkspaceFeature> OrderedFeatures => NavigationOrder(WorkspaceRegistry.All);
         private void OnEnable()
         {
-            minSize = new Vector2(700,460);
+            minSize = MinimumSize;
             titleContent = new GUIContent(WorkspaceText.Get("title"));
             WorkspaceSettings.Changed += Repaint;
         }
         private void OnDisable() { toolkitPage?.Close(); toolkitPage = null; WorkspaceSettings.Changed -= Repaint; }
         private void OnInspectorUpdate() { if (selected == "libraryImport" || AssetTrackingFeature.IsScanning) Repaint(); }
+        internal static readonly Vector2 MinimumSize = new Vector2(700, 460);
+        internal const int HeaderHeight = 82;
+        internal const int NavigationWidth = 184;
+        internal const int NavigationRowHeight = 38;
+        internal const int ContentInset = 20;
+        internal const int ContentTop = 18;
+        internal const int TitleSize = 21;
+        internal const int PageTitleSize = 18;
+        internal static RectOffset CardPadding => new RectOffset(16, 16, 14, 16);
         internal static Color BackgroundColor(bool darkSkin) => darkSkin ? new Color(.17f,.17f,.17f,1) : new Color(.94f,.94f,.94f,1);
+        internal static Color NavigationColor(bool darkSkin) => darkSkin ? new Color(.19f,.19f,.19f) : new Color(.89f,.89f,.89f);
+        internal static Color SelectedNavigationColor(bool darkSkin) => darkSkin ? new Color(.25f,.29f,.34f) : new Color(.76f,.84f,.94f);
+        internal static Color NavigationAccent => new Color(.25f,.55f,.9f);
+        internal static Color SeparatorColor(bool darkSkin) => darkSkin ? new Color(.1f,.1f,.1f) : new Color(.75f,.75f,.75f);
         internal static IEnumerable<IWorkspaceFeature> NavigationOrder(IEnumerable<IWorkspaceFeature> features) => features.OrderBy(x => NavigationRank(x.Id)).ThenBy(x => x.Id,StringComparer.Ordinal);
         private static int NavigationRank(string id)
         {
@@ -141,10 +153,10 @@ namespace network.alicelab.unityutils.workspace
         {
             if (titleStyle != null && stylesDark == EditorGUIUtility.isProSkin) return;
             stylesDark = EditorGUIUtility.isProSkin;
-            titleStyle = new GUIStyle(EditorStyles.boldLabel) { fontSize = 21 };
-            pageTitleStyle = new GUIStyle(EditorStyles.boldLabel) { fontSize = 18 };
+            titleStyle = new GUIStyle(EditorStyles.boldLabel) { fontSize = TitleSize };
+            pageTitleStyle = new GUIStyle(EditorStyles.boldLabel) { fontSize = PageTitleSize };
             navigationStyle = new GUIStyle(EditorStyles.label) { fontSize = 12, alignment = TextAnchor.MiddleLeft, padding = new RectOffset(14,8,0,0) };
-            cardStyle = new GUIStyle(EditorStyles.helpBox) { padding = new RectOffset(16,16,14,16) };
+            cardStyle = new GUIStyle(EditorStyles.helpBox) { padding = CardPadding };
         }
         private void OnGUI()
         {
@@ -165,15 +177,15 @@ namespace network.alicelab.unityutils.workspace
                 DrawNavigation(features);
                 using (new EditorGUILayout.VerticalScope(GUILayout.ExpandWidth(true)))
                 {
-                    GUILayout.Space(18);
+                    GUILayout.Space(ContentTop);
                     scroll = EditorGUILayout.BeginScrollView(scroll);
                     using (new EditorGUILayout.HorizontalScope())
                     {
-                        GUILayout.Space(20);
+                        GUILayout.Space(ContentInset);
                         using (new EditorGUILayout.VerticalScope()) DrawContent(current);
-                        GUILayout.Space(20);
+                        GUILayout.Space(ContentInset);
                     }
-                    GUILayout.Space(18);
+                    GUILayout.Space(ContentTop);
                     EditorGUILayout.EndScrollView();
                 }
             }
@@ -189,7 +201,7 @@ namespace network.alicelab.unityutils.workspace
         }
         private void DrawHeader()
         {
-            using (new EditorGUILayout.HorizontalScope(GUILayout.Height(82)))
+            using (new EditorGUILayout.HorizontalScope(GUILayout.Height(HeaderHeight)))
             {
                 GUILayout.Space(22);
                 using (new EditorGUILayout.VerticalScope())
@@ -210,10 +222,10 @@ namespace network.alicelab.unityutils.workspace
         }
         private void DrawNavigation(IWorkspaceFeature[] features)
         {
-            using (var navigation = new EditorGUILayout.VerticalScope(GUILayout.Width(184),GUILayout.ExpandHeight(true)))
+            using (var navigation = new EditorGUILayout.VerticalScope(GUILayout.Width(NavigationWidth),GUILayout.ExpandHeight(true)))
             {
                 var area = navigation.rect;
-                EditorGUI.DrawRect(area,EditorGUIUtility.isProSkin ? new Color(.19f,.19f,.19f) : new Color(.89f,.89f,.89f));
+                EditorGUI.DrawRect(area,NavigationColor(EditorGUIUtility.isProSkin));
                 if (Event.current.type == EventType.Repaint)
                 {
                     NavigationBounds = new Rect(GUIUtility.GUIToScreenPoint(area.position),area.size);
@@ -224,14 +236,14 @@ namespace network.alicelab.unityutils.workspace
                 navigationScroll = GUILayout.BeginScrollView(navigationScroll);
                 foreach (var feature in features)
                 {
-                    var rect = GUILayoutUtility.GetRect(180,38,GUILayout.ExpandWidth(true));
+                    var rect = GUILayoutUtility.GetRect(NavigationWidth - 4,NavigationRowHeight,GUILayout.ExpandWidth(true));
                     if (Event.current.type == EventType.Repaint)
                         NavigationButtonBounds[feature.Id] = new Rect(GUIUtility.GUIToScreenPoint(rect.position),rect.size);
                     bool active = selected == feature.Id;
                     if (active)
                     {
-                        EditorGUI.DrawRect(rect,EditorGUIUtility.isProSkin ? new Color(.25f,.29f,.34f) : new Color(.76f,.84f,.94f));
-                        EditorGUI.DrawRect(new Rect(rect.x,rect.y,3,rect.height),new Color(.25f,.55f,.9f));
+                        EditorGUI.DrawRect(rect,SelectedNavigationColor(EditorGUIUtility.isProSkin));
+                        EditorGUI.DrawRect(new Rect(rect.x,rect.y,3,rect.height),NavigationAccent);
                     }
                     if (GUI.Button(rect,feature.DisplayName,navigationStyle) && !active) { selected = feature.Id; scroll = Vector2.zero; GUI.FocusControl(null); }
                 }
@@ -305,7 +317,7 @@ namespace network.alicelab.unityutils.workspace
                 GUILayout.Space(20);
             }
         }
-        private static void Separator() => EditorGUI.DrawRect(GUILayoutUtility.GetRect(0,1,GUILayout.ExpandWidth(true)),EditorGUIUtility.isProSkin ? new Color(.1f,.1f,.1f) : new Color(.75f,.75f,.75f));
+        private static void Separator() => EditorGUI.DrawRect(GUILayoutUtility.GetRect(0,1,GUILayout.ExpandWidth(true)),SeparatorColor(EditorGUIUtility.isProSkin));
         private void ShowSettingsMenu()
         {
             var menu = new GenericMenu();
