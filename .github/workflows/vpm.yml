@@ -14,7 +14,7 @@ jobs:
       contents: write
       pages: read
     outputs:
-      listing: ${{ steps.pages.outputs.base_url }}/index.json
+      homepage: ${{ steps.pages.outputs.base_url }}/
     steps:
       - uses: actions/checkout@v6
       - uses: actions/configure-pages@v5
@@ -37,6 +37,6 @@ jobs:
       id-token: write
     environment:
       name: github-pages
-      url: ${{ needs.release.outputs.listing }}
+      url: ${{ needs.release.outputs.homepage }}
     steps:
       - uses: actions/deploy-pages@v4

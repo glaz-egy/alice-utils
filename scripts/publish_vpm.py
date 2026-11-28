@@ -4,6 +4,7 @@ from io import BytesIO
 import json
 import os
 from pathlib import Path
+from shutil import copyfile
 import subprocess
 from tempfile import TemporaryDirectory
 from zipfile import ZipFile
@@ -73,7 +74,8 @@ def publish():
             gh("release", "edit", tag, "--draft=false")
         site = Path("dist/pages")
         site.mkdir(parents=True, exist_ok=True)
-        (site / "index.json").write_bytes(json_bytes(listing))
+        for name in ("index.html", "index.json"):
+            copyfile(output / name, site / name)
 
 
 if __name__ == "__main__":

@@ -9,6 +9,8 @@
 !/scripts/
 !/scripts/build_vpm.py
 !/scripts/publish_vpm.py
+!/site/
+!/site/index.html
 !/Packages/
 !/Packages/network.alice-lab.unity-utils/
 !/Packages/network.alice-lab.avatar-utils/

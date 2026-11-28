@@ -1,12 +1,14 @@
 """Build the three Alice Utils VPM archives with the Python standard library."""
 import argparse
 from hashlib import sha256
+from html import escape
 import json
 from pathlib import Path
 import re
 import subprocess
+from string import Template
 from tempfile import TemporaryDirectory
-from urllib.parse import urljoin, urlsplit
+from urllib.parse import urlencode, urljoin, urlsplit
 from zipfile import ZIP_STORED, ZipFile, ZipInfo
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -21,10 +23,23 @@ REQUIRED = {
 }
 LISTING_ID = "network.alice-lab.utils"
 EXCLUDED = {"Tests", "Samples~", "Documentation~"}
+LANDING_PAGE = "site/index.html"
 
 
 def json_bytes(value):
     return (json.dumps(value, ensure_ascii=False, indent=2) + "\n").encode()
+
+
+def write_landing_page(output, index_url, repository):
+    template = Template((ROOT / LANDING_PAGE).read_text(encoding="utf-8"))
+    query = urlencode({"url": index_url})
+    page = template.substitute(
+        listing_url=escape(index_url),
+        vcc_url=escape(f"vcc://vpm/addRepo?{query}"),
+        alcom_url=escape(f"alcom://vpm/addRepo?{query}"),
+        repository_url=escape(f"https://github.com/{repository or 'glaz-egy/alice-utils'}"),
+    )
+    (output / "index.html").write_text(page, encoding="utf-8")
 
 
 def package_files(package, seen_guids):
@@ -81,7 +96,7 @@ def write_packages(output, index_url, email, repository, previous, check_git):
 
     seen_guids = set()
     public_files = {".gitignore", ".gitattributes", "README.md", ".github/workflows/vpm.yml",
-                    "scripts/build_vpm.py", "scripts/publish_vpm.py"}
+                    "scripts/build_vpm.py", "scripts/publish_vpm.py", LANDING_PAGE}
     for package in REQUIRED:
         files = package_files(package, seen_guids)
         public_files.update(f"Packages/{package}/{name}" for name in files)
@@ -127,6 +142,7 @@ def write_packages(output, index_url, email, repository, previous, check_git):
         for name, record in sorted(listing["packages"].items())
     }
     (output / "index.json").write_bytes(json_bytes(listing))
+    write_landing_page(output, index_url, repository)
 
 
 if __name__ == "__main__":

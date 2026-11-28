@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Alice Utils を VCC または ALCOM に追加できます。">
+  <title>Alice Utils | VPM 配布</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --paper: #f5f7f3;
+      --panel: #ffffff;
+      --ink: #142a23;
+      --muted: #405b51;
+      --line: #b8c9bf;
+      --accent: #155e4a;
+      --accent-hover: #0d4939;
+      --on-accent: #ffffff;
+      --focus: #a54417;
+      --font: Inter, "Segoe UI", "Hiragino Sans", "Yu Gothic UI", system-ui, sans-serif;
+      --mono: ui-monospace, Consolas, monospace;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --paper: #12241e;
+        --panel: #1b3128;
+        --ink: #f0f6f2;
+        --muted: #bdd1c5;
+        --line: #547468;
+        --accent: #9ee5c5;
+        --accent-hover: #baf1d9;
+        --on-accent: #12241e;
+        --focus: #f0af86;
+      }
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body { overflow-x: clip; }
+    body {
+      margin: 0;
+      background: var(--paper);
+      color: var(--ink);
+      font: 1rem/1.65 var(--font);
+    }
+    a { color: var(--accent); text-underline-offset: .2em; }
+    :focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+    h1, h2, p, dl, dd { margin: 0; }
+
+    .wrap { width: min(100% - 2rem, 65rem); margin-inline: auto; }
+    header, footer { display: flex; align-items: center; gap: 1rem; padding-block: 1.15rem; }
+    header { justify-content: space-between; border-bottom: 1px solid var(--line); }
+    header strong { font-size: .95rem; }
+    header a, footer a { font-size: .9rem; }
+
+    .hero {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, .95fr);
+      gap: clamp(1.75rem, 5vw, 4rem);
+      align-items: start;
+      padding-block: clamp(2.25rem, 7vw, 5rem) clamp(2rem, 5vw, 3.5rem);
+    }
+    h1 {
+      font-size: clamp(3rem, 8vw, 5.6rem);
+      line-height: 1;
+      letter-spacing: -.07em;
+      overflow-wrap: break-word;
+      min-width: 0;
+    }
+    .intro p { margin-top: 1rem; max-width: 28rem; color: var(--muted); }
+    .install {
+      padding: clamp(1rem, 4vw, 1.75rem);
+      border: 1px solid var(--line);
+      border-top: 4px solid var(--accent);
+      border-radius: .75rem;
+      background: var(--panel);
+    }
+    h2 { font-size: 1.2rem; line-height: 1.4; }
+    .install p { margin-top: .6rem; color: var(--muted); }
+    .actions, .copy { display: flex; flex-wrap: wrap; gap: .65rem; }
+    .actions { margin-top: 1.2rem; }
+    .actions a, button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 2.75rem;
+      padding: .45rem .85rem;
+      border: 1px solid var(--accent);
+      border-radius: .4rem;
+      background: var(--panel);
+      color: var(--accent);
+      font: inherit;
+      font-weight: 650;
+      text-decoration: none;
+      cursor: pointer;
+    }
+    .actions a { flex: 1 1 8rem; }
+    .actions a:first-child, .actions a:hover, button:hover {
+      background: var(--accent);
+      color: var(--on-accent);
+    }
+    .actions a:first-child:hover { background: var(--accent-hover); }
+
+    details { margin-top: 1.4rem; padding-top: 1rem; border-top: 1px solid var(--line); }
+    summary { cursor: pointer; font-weight: 650; }
+    .copy { margin-top: .5rem; }
+    .copy label { width: 100%; color: var(--muted); font-size: .9rem; }
+    .copy input {
+      flex: 1 1 13rem;
+      min-width: 0;
+      min-height: 2.75rem;
+      padding-inline: .6rem;
+      border: 1px solid var(--line);
+      border-radius: .4rem;
+      background: var(--paper);
+      color: var(--ink);
+      font: .875rem var(--mono);
+    }
+    button[hidden] { display: none; }
+    #copy-status { font-size: .9rem; }
+    #copy-status:empty { margin: 0; }
+
+    .packages { border-top: 1px solid var(--line); padding-block: 1.3rem; }
+    .packages dl { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; margin-top: 1rem; }
+    dt { font-weight: 650; }
+    dd { color: var(--muted); }
+    footer { flex-wrap: wrap; border-top: 1px solid var(--line); }
+
+    @media (max-width: 45rem) {
+      .hero, .packages dl { grid-template-columns: minmax(0, 1fr); }
+    }
+  </style>
+</head>
+<body>
+  <header class="wrap">
+    <strong>Alice Lab</strong>
+    <a href="$repository_url">GitHub</a>
+  </header>
+  <main class="wrap">
+    <div class="hero">
+      <div class="intro">
+        <h1>Alice Utils</h1>
+        <p>VRChat のアバター・ワールド制作に使える Unity ツール。</p>
+      </div>
+      <section class="install" aria-labelledby="install-heading">
+        <h2 id="install-heading">リポジトリを追加</h2>
+        <p>アプリで追加を確認し、対象プロジェクトのパッケージ管理画面から導入します。</p>
+        <div class="actions">
+          <a href="$vcc_url">VCC に追加</a>
+          <a href="$alcom_url">ALCOM に追加</a>
+        </div>
+        <details>
+          <summary>アプリが開かない場合</summary>
+          <p>ALCOM 専用リンクは 1.2.0-beta.3 以降に対応しています。1.1 系で ALCOM の設定から <code>vcc://</code> リンクを有効にしている場合は、<a href="$vcc_url">共通リンクで開けます</a>。</p>
+          <p>手動で追加する場合は、次の URL をアプリのリポジトリ追加画面に貼り付けてください。</p>
+          <div class="copy">
+            <label for="vpm-url">配布 URL</label>
+            <input id="vpm-url" type="text" value="$listing_url" readonly>
+            <button id="copy-url" type="button" hidden>コピー</button>
+          </div>
+          <p id="copy-status" role="status"></p>
+        </details>
+      </section>
+    </div>
+    <section class="packages" aria-labelledby="packages-heading">
+      <h2 id="packages-heading">配布パッケージ</h2>
+      <dl>
+        <div><dt>Alice Unity Utils</dt><dd>共通の制作環境と Core API</dd></div>
+        <div><dt>Alice Avatar Utils</dt><dd>アバターの診断と最適化。<a href="https://vpm.nadena.dev/vpm.json">NDMF の配布一覧</a>も登録してください。</dd></div>
+        <div><dt>Alice World Utils</dt><dd>ワールド制作向けツール</dd></div>
+      </dl>
+    </section>
+  </main>
+  <footer class="wrap">
+    <a href="$listing_url">配布一覧（JSON）</a>
+    <a href="$repository_url/releases">リリース</a>
+  </footer>
+  <script>
+    const copy = document.querySelector("#copy-url");
+    const url = document.querySelector("#vpm-url");
+    const status = document.querySelector("#copy-status");
+    if (navigator.clipboard?.writeText) {
+      copy.hidden = false;
+      copy.addEventListener("click", async () => {
+        try {
+          await navigator.clipboard.writeText(url.value);
+          status.textContent = "配布 URL をコピーしました。";
+        } catch {
+          url.focus();
+          url.select();
+          status.textContent = "選択した URL をコピーしてください。";
+        }
+      });
+    }
+  </script>
+</body>
+</html>
