@@ -7,6 +7,31 @@ using UnityEngine;
 namespace network.alicelab.unityutils.workspace
 {
     public enum WorkspaceAppearanceScope { EditorWindows = 0, Disabled = 1, WorkspaceOnly = Disabled }
+    public enum WorkspaceWallpaperMode { Desktop, SharedPerWindow, PerWindow }
+    [Serializable] public sealed class WindowWallpaperPlacement
+    {
+        public int scaleMode;
+        public Vector2 alignment = new Vector2(.5f, .5f);
+        public Vector2 offset;
+    }
+    [Serializable] public sealed class WindowAppearanceSettings
+    {
+        public string windowType;
+        public bool useSharedPlacement;
+        public WindowWallpaperPlacement sharedPlacement = new WindowWallpaperPlacement();
+        // Keep both keys because JsonUtility does not apply FormerlySerializedAs.
+        [SerializeField] private bool useCustomTheme;
+        [SerializeField] private bool useCustomWallpaper;
+        internal bool UsesCustomWallpaper
+        {
+            get => useCustomTheme || useCustomWallpaper;
+            set => useCustomTheme = useCustomWallpaper = value;
+        }
+        public string wallpaper;
+        public float opacity = .25f;
+        public float darkness = .45f;
+        public WindowWallpaperPlacement placement = new WindowWallpaperPlacement();
+    }
     [Serializable] public sealed class FeatureSwitch { public string id; public bool enabled = true; }
     [Serializable] public sealed class FolderStyle
     {
@@ -47,6 +72,32 @@ namespace network.alicelab.unityutils.workspace
         public bool confirmTags = true;
         public bool selectionMarksSeen = true;
         public bool includeDescendants;
+        public int maxEntries = 10000;
+        public long maxImportBytes = 1073741824;
+        public float maxCompressionRatio = 200;
+    }
+    [Serializable] public sealed class WorkspaceControlColors
+    {
+        public Color inspectorHeader = Color.clear;
+        public Color componentHeader = Color.clear;
+        public Color buttons = Color.clear;
+        public Color fields = Color.clear;
+        public Color dropdowns = Color.clear;
+        public Color tabs = Color.clear;
+        public Color selectedTab = Color.clear;
+        public Color projectToolbar = Color.clear;
+        public Color editorRows = Color.clear;
+        public Color sdkBuildPanel = Color.clear;
+        public Color sdkIssueCard = Color.clear;
+        public bool HasColor => inspectorHeader.a > 0 || componentHeader.a > 0 || buttons.a > 0 || fields.a > 0 || dropdowns.a > 0 ||
+            tabs.a > 0 || selectedTab.a > 0 || projectToolbar.a > 0 || editorRows.a > 0 || sdkBuildPanel.a > 0 || sdkIssueCard.a > 0;
+        internal Color ListSurfaces => editorRows.a > 0 ? editorRows : projectToolbar;
+        internal Color DropdownColor => dropdowns.a > 0 ? dropdowns : fields;
+    }
+    [Serializable] public sealed class WorkspaceAppearanceSettings
+    {
+        public int schemaVersion = 1;
+        public bool enabled = true;
         public string wallpaper;
         public float opacity = .25f;
         public float darkness = .45f;
@@ -55,26 +106,43 @@ namespace network.alicelab.unityutils.workspace
         public int theme;
         public Color accent = new Color(.2f,.5f,.8f);
         public WorkspaceAppearanceScope appearanceScope = WorkspaceAppearanceScope.EditorWindows;
+        public WorkspaceWallpaperMode wallpaperMode;
+        public List<WindowAppearanceSettings> windowAppearances = new List<WindowAppearanceSettings>();
         public float panelOpacity = .35f;
         public float editorOverlayOpacity = .15f;
-        public int maxEntries = 10000;
-        public long maxImportBytes = 1073741824;
-        public float maxCompressionRatio = 200;
+        public int themePaletteVersion;
+        public WorkspaceControlColors controlColors = new WorkspaceControlColors();
+        public bool useCustomTextColor;
+        public Color textColor = Color.white;
+
+        internal WindowAppearanceSettings FindWindowAppearance(string windowType) =>
+            windowAppearances?.Find(entry => entry != null && entry.windowType == windowType);
     }
 
     public static class WorkspaceSettings
     {
         public const string SharedPath = "ProjectSettings/AliceUnityWorkspace.json";
         public const string PersonalPath = "UserSettings/AliceUnityWorkspace.json";
+        public static readonly string AppearancePath = GetAppearancePath();
         public static SharedWorkspaceSettings Shared { get; private set; }
         public static PersonalWorkspaceSettings Personal { get; private set; }
+        public static WorkspaceAppearanceSettings Appearance { get; private set; } = new WorkspaceAppearanceSettings();
         public static bool CanSave { get; private set; } = true;
         public static string Diagnostic { get; private set; }
+        internal static string AppearanceDiagnostic { get; private set; }
+        internal static string AppearanceSaveError { get; private set; }
         public static event Action Changed;
+        private static string savedAppearance;
+        private static double saveAppearanceAt;
+
         static WorkspaceSettings()
         {
             Shared = Load<SharedWorkspaceSettings>(SharedPath);
             Personal = Load<PersonalWorkspaceSettings>(PersonalPath);
+            bool importWorker = AssetDatabase.IsAssetImportWorkerProcess();
+            LoadAppearance(migrateLegacy: !importWorker && CanSave);
+            Shared.features.RemoveAll(entry => entry.id == AppearanceFeature.FeatureId);
+            if (!importWorker) EditorApplication.focusChanged += ReloadAppearanceOnFocus;
         }
         private static T Load<T>(string path) where T : new()
         {
@@ -94,29 +162,179 @@ namespace network.alicelab.unityutils.workspace
             catch (Exception e) { CanSave = false; Diagnostic = path + ": " + e.Message; return new T(); }
         }
         [Serializable] private sealed class Schema { public int schemaVersion = 0; }
+
+        private static string GetAppearancePath()
+        {
+            var root = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.DoNotVerify);
+            return Path.IsPathRooted(root) ? Path.Combine(root, "AliceLab", "AliceUnityUtils", "Appearance.json") : null;
+        }
+
+        private static void LoadAppearance(bool migrateLegacy)
+        {
+            if (AppearancePath == null)
+            {
+                savedAppearance = JsonUtility.ToJson(Appearance, true);
+                AppearanceDiagnostic = WorkspaceText.Get("appearancePathUnavailable");
+                return;
+            }
+            try
+            {
+                var settings = new WorkspaceAppearanceSettings();
+                if (File.Exists(AppearancePath))
+                    ReadAppearance(AppearancePath, settings);
+                else if (migrateLegacy)
+                {
+                    var defaults = JsonUtility.ToJson(settings, true);
+                    var legacyPath = UnityUtilsPaths.ReadPath(PersonalPath);
+                    if (File.Exists(legacyPath)) ReadAppearance(legacyPath, settings);
+                    settings.enabled = Shared.features.Find(entry => entry.id == AppearanceFeature.FeatureId)?.enabled ?? true;
+                    settings.wallpaper = ResolveLegacyWallpaper(settings.wallpaper);
+                    if (settings.windowAppearances != null)
+                        foreach (var entry in settings.windowAppearances)
+                            if (entry != null) entry.wallpaper = ResolveLegacyWallpaper(entry.wallpaper);
+                    var migrated = JsonUtility.ToJson(settings, true);
+                    if (migrated != defaults)
+                    {
+                        try { WriteJson(AppearancePath, migrated, replace: false); }
+                        catch (IOException) when (File.Exists(AppearancePath))
+                        {
+                            settings = new WorkspaceAppearanceSettings();
+                            ReadAppearance(AppearancePath, settings);
+                        }
+                    }
+                }
+                var candidate = JsonUtility.ToJson(settings, true);
+                if (savedAppearance != candidate) Appearance = settings;
+                savedAppearance = candidate;
+                AppearanceDiagnostic = null;
+            }
+            catch (Exception e)
+            {
+                savedAppearance ??= JsonUtility.ToJson(Appearance, true);
+                AppearanceDiagnostic = AppearancePath + ": " + e.Message;
+            }
+        }
+
+        private static void ReadAppearance(string path, WorkspaceAppearanceSettings settings)
+        {
+            var json = File.ReadAllText(path);
+            var header = JsonUtility.FromJson<Schema>(json);
+            if (header?.schemaVersion != 1) throw new InvalidDataException(WorkspaceText.Get("ja_1a69abebe831"));
+            JsonUtility.FromJsonOverwrite(json, settings);
+            WorkspaceThemePalette.Migrate(settings);
+        }
+
+        private static string ResolveLegacyWallpaper(string path) =>
+            string.IsNullOrEmpty(path) || Path.IsPathRooted(path) ? path : Path.GetFullPath(path);
+
+        private static void ReloadAppearanceOnFocus(bool focused)
+        {
+            if (!focused)
+            {
+                if (saveAppearanceAt > 0) FlushAppearanceSave();
+                return;
+            }
+            if (JsonUtility.ToJson(Appearance, true) != savedAppearance) return;
+            var previous = savedAppearance;
+            var diagnostic = AppearanceDiagnostic;
+            LoadAppearance(migrateLegacy: false);
+            if (savedAppearance != previous || AppearanceDiagnostic != diagnostic) Changed?.Invoke();
+        }
+
         public static void Save()
         {
             if (!CanSave) throw new InvalidOperationException(Diagnostic + WorkspaceText.Get("ja_283af3f93829"));
+            SaveAppearance();
+            SaveProject();
+        }
+
+        internal static void ScheduleAppearanceSave()
+        {
+            if (saveAppearanceAt == 0)
+            {
+                EditorApplication.update += SaveAppearanceWhenReady;
+                AssemblyReloadEvents.beforeAssemblyReload += FlushAppearanceSave;
+                EditorApplication.quitting += FlushAppearanceSave;
+            }
+            saveAppearanceAt = EditorApplication.timeSinceStartup + .25;
+        }
+
+        private static void SaveAppearanceWhenReady()
+        {
+            if (EditorApplication.timeSinceStartup >= saveAppearanceAt) FlushAppearanceSave();
+        }
+
+        private static void FlushAppearanceSave()
+        {
+            saveAppearanceAt = 0;
+            EditorApplication.update -= SaveAppearanceWhenReady;
+            AssemblyReloadEvents.beforeAssemblyReload -= FlushAppearanceSave;
+            EditorApplication.quitting -= FlushAppearanceSave;
+            try { SaveAppearance(); }
+            catch (Exception e) { AppearanceSaveError = e.Message; }
+            foreach (var window in Resources.FindObjectsOfTypeAll<WorkspaceWindow>()) window.Repaint();
+        }
+
+        private static void SaveAppearance()
+        {
+            WorkspaceThemePalette.Migrate(Appearance);
+            var json = JsonUtility.ToJson(Appearance, true);
+            if (json == savedAppearance) return;
+            if (AppearanceDiagnostic != null) throw new InvalidOperationException(AppearanceDiagnostic);
+            if (File.Exists(AppearancePath)) ReadAppearance(AppearancePath, new WorkspaceAppearanceSettings());
+            WriteJson(AppearancePath, json);
+            savedAppearance = json;
+            AppearanceSaveError = null;
+        }
+
+        private static void SaveProject()
+        {
             Write(SharedPath, Shared);
             Write(PersonalPath, Personal);
             Changed?.Invoke();
         }
-        internal static void Write(string path, object value)
+
+        internal static void Write(string path, object value) => WriteJson(path, JsonUtility.ToJson(value, true));
+
+        private static void WriteJson(string path, string json, bool replace = true)
         {
             Directory.CreateDirectory(Path.GetDirectoryName(path));
-            var temp = path + ".tmp";
-            File.WriteAllText(temp, JsonUtility.ToJson(value, true));
-            if (File.Exists(path)) File.Replace(temp, path, path + ".bak");
-            else File.Move(temp, path);
+            var temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+            try
+            {
+                File.WriteAllText(temp, json);
+                if (replace && File.Exists(path)) File.Replace(temp, path, path + ".bak");
+                else File.Move(temp, path);
+            }
+            finally
+            {
+                if (File.Exists(temp)) File.Delete(temp);
+            }
         }
-        public static bool IsEnabled(string id) => Shared.features.Find(x => x.id == id)?.enabled ?? true;
+
+        internal static bool CanEditFeature(string id) => CanSave && (id != AppearanceFeature.FeatureId || AppearanceDiagnostic == null);
+
+        public static bool IsEnabled(string id) => id == AppearanceFeature.FeatureId
+            ? Appearance.enabled
+            : Shared.features.Find(x => x.id == id)?.enabled ?? true;
+
         public static void SetEnabled(string id, bool enabled)
         {
             if (!CanSave) throw new InvalidOperationException(Diagnostic);
+            if (id == AppearanceFeature.FeatureId)
+            {
+                if (AppearanceDiagnostic != null) throw new InvalidOperationException(AppearanceDiagnostic);
+                var previous = Appearance.enabled;
+                Appearance.enabled = enabled;
+                try { SaveAppearance(); }
+                catch { Appearance.enabled = previous; throw; }
+                Changed?.Invoke();
+                return;
+            }
             var entry = Shared.features.Find(x => x.id == id);
             if (entry == null) Shared.features.Add(new FeatureSwitch { id = id, enabled = enabled });
             else entry.enabled = enabled;
-            Save();
+            SaveProject();
         }
         public static void Export(string path) => File.WriteAllText(path, JsonUtility.ToJson(Shared, true));
         public static void ResetNewSettings()
@@ -124,7 +342,7 @@ namespace network.alicelab.unityutils.workspace
             if (!CanSave || LibraryFeature.IsBusy) throw new InvalidOperationException(WorkspaceText.Get("ja_086ca06fbe6b"));
             Shared = new SharedWorkspaceSettings();
             Personal = new PersonalWorkspaceSettings();
-            Save();
+            SaveProject();
         }
         public static void Import(string path)
         {
@@ -139,8 +357,9 @@ namespace network.alicelab.unityutils.workspace
                 Diagnostic = priorDiagnostic;
                 throw new InvalidDataException(error);
             }
+            candidate.features.RemoveAll(entry => entry.id == AppearanceFeature.FeatureId);
             Shared = candidate;
-            Save();
+            SaveProject();
         }
     }
 }

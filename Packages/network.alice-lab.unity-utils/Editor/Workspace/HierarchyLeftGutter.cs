@@ -53,7 +53,7 @@ namespace network.alicelab.unityutils.workspace
                     if (child is IMGUIContainer sibling && !containers.Contains(sibling)) containers.Add(sibling);
             foreach (var container in containers)
             {
-                if (container == gutter || container is EditorAppearanceLayer || container.onGUIHandler == null || hooks.Exists(x => x.Container == container)) continue;
+                if (container == gutter || container.onGUIHandler == null || hooks.Exists(x => x.Container == container)) continue;
                 var hook = new Hook { Container = container, Original = container.onGUIHandler };
                 hook.Sibling = container.parent == root.parent;
                 hook.Left = container.style.left; hook.Right = container.style.right; hook.Width = container.style.width; hook.Position = container.style.position;
