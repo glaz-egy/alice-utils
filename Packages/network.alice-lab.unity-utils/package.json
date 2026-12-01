@@ -1,6 +1,6 @@
 {
     "name":  "network.alice-lab.unity-utils",
-    "version":  "2.1.1",
+    "version":  "2.2.0",
     "displayName":  "Alice Unity Utils",
     "description":  "Shared standard features and core APIs, settings, asset output, texture analysis and processing for avatar and world projects.",
     "unity":  "2022.3",

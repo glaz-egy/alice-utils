@@ -29,7 +29,7 @@ namespace network.alicelab.unityutils.workspace
     }
     public sealed class WorkspaceEditorModule : IEditorModule
     {
-        public ModuleDescriptor Descriptor => new ModuleDescriptor("network.alice-lab.unity-utils.workspace.features", "作業環境", "2.1.1", FeatureArea.Common);
+        public ModuleDescriptor Descriptor => new ModuleDescriptor("network.alice-lab.unity-utils.workspace.features", "作業環境", "2.2.0", FeatureArea.Common);
         public IReadOnlyList<IFeatureDefinition> GetFeatures() => WorkspaceRegistry.All.Where(feature => !(feature is IWorkspaceReadOnlyPage)).Select(feature => (IFeatureDefinition)new WorkspaceFeatureAdapter(feature)).ToArray();
         private sealed class WorkspaceFeatureAdapter : IFeatureDefinition
         {
@@ -51,10 +51,15 @@ namespace network.alicelab.unityutils.workspace
             {
                 if (feature is IWorkspaceReadOnlyPage) { feature.DrawSettings(); return; }
                 bool enabled = WorkspaceSettings.IsEnabled(feature.Id);
-                bool next = EditorGUILayout.Toggle("有効", enabled);
-                if (next != enabled) WorkspaceSettings.SetEnabled(feature.Id, next);
-                using (new EditorGUI.DisabledScope(!next || !WorkspaceSettings.CanSave)) feature.DrawSettings();
-                if (GUILayout.Button("設定を保存")) WorkspaceSettings.Save();
+                bool canEdit = WorkspaceSettings.CanEditFeature(feature.Id);
+                using (new EditorGUI.DisabledScope(!canEdit))
+                {
+                    bool next = EditorGUILayout.Toggle("有効", enabled);
+                    if (next != enabled) WorkspaceSettings.SetEnabled(feature.Id, next);
+                }
+                using (new EditorGUI.DisabledScope(!enabled || !canEdit)) feature.DrawSettings();
+                using (new EditorGUI.DisabledScope(!canEdit))
+                    if (GUILayout.Button("設定を保存")) WorkspaceSettings.Save();
             }
         }
     }

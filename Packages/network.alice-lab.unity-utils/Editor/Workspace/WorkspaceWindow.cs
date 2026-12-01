@@ -1,99 +1,11 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
 using UnityEditor;
 using UnityEngine;
 
 namespace network.alicelab.unityutils.workspace
 {
-    public sealed class AppearanceFeature : IWorkspaceFeature
-    {
-        public string Id => "appearance";
-        public string DisplayName => WorkspaceText.Get("appearance");
-        internal static Texture2D Wallpaper;
-        private static string loadedPath;
-        public static string Diagnostic { get; private set; }
-        public void Start() { Stop(); WorkspaceSettings.Changed += SettingsChanged; Reload(); EditorAppearanceLayers.Start(); }
-        public void Stop()
-        {
-            EditorAppearanceLayers.Stop();
-            WorkspaceSettings.Changed -= SettingsChanged;
-            if (Wallpaper) UnityEngine.Object.DestroyImmediate(Wallpaper);
-            Wallpaper = null;
-            loadedPath = null;
-            Diagnostic = null;
-        }
-        private static void SettingsChanged() { Reload(); EditorAppearanceLayers.Refresh(); }
-        private static void Reload()
-        {
-            string path = WorkspaceSettings.Personal.wallpaper;
-            if (path == loadedPath) return;
-            if (Wallpaper) UnityEngine.Object.DestroyImmediate(Wallpaper);
-            Wallpaper = null;
-            loadedPath = path;
-            Diagnostic = null;
-            if (string.IsNullOrEmpty(path)) return;
-            try
-            {
-                if (!File.Exists(path)) throw new FileNotFoundException(WorkspaceText.Get("ja_7203786204ae"));
-                if (new FileInfo(path).Length > 16 * 1024 * 1024) throw new InvalidDataException(WorkspaceText.Get("ja_6d4afeb20b61"));
-                var texture = new Texture2D(2, 2) { hideFlags = HideFlags.HideAndDontSave };
-                try
-                {
-                    if (!ImageConversion.LoadImage(texture, File.ReadAllBytes(path), true) || texture.width > 8192 || texture.height > 8192) throw new InvalidDataException(WorkspaceText.Get("ja_26e6f21f8f04"));
-                    Wallpaper = texture;
-                }
-                catch { UnityEngine.Object.DestroyImmediate(texture); throw; }
-            }
-            catch (Exception e) { Diagnostic = e.Message; }
-        }
-        public void DrawSettings()
-        {
-            var settings = WorkspaceSettings.Personal;
-            EditorGUILayout.HelpBox(WorkspaceText.Get("appearanceScopeHelp"),MessageType.Info);
-            EditorGUI.BeginChangeCheck();
-            bool apply = EditorGUILayout.Toggle(WorkspaceText.Get("appearanceApplyStandard"),settings.appearanceScope == WorkspaceAppearanceScope.EditorWindows);
-            settings.appearanceScope = apply ? WorkspaceAppearanceScope.EditorWindows : WorkspaceAppearanceScope.Disabled;
-            using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox))
-            {
-                EditorGUILayout.LabelField(WorkspaceText.Get("appearanceColors"),EditorStyles.boldLabel);
-                settings.theme = EditorGUILayout.Popup(WorkspaceText.Get("ja_f2fb498d7f14"),settings.theme,new[] { "Default", "Dark", "Blue", "Custom" });
-                if (settings.theme == 3) settings.accent = EditorGUILayout.ColorField(WorkspaceText.Get("ja_3fb0f9004654"),settings.accent);
-                settings.editorOverlayOpacity = EditorGUILayout.Slider(WorkspaceText.Get("editorOverlayOpacity"),settings.editorOverlayOpacity,0,1);
-            }
-            GUILayout.Space(8);
-            using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox))
-            {
-                EditorGUILayout.LabelField(WorkspaceText.Get("ja_2d17b0fde9e9"),EditorStyles.boldLabel);
-                EditorGUILayout.LabelField(string.IsNullOrEmpty(settings.wallpaper) ? WorkspaceText.Get("ja_9c6f06096b6d") : Path.GetFileName(settings.wallpaper),EditorStyles.wordWrappedLabel);
-                using (new EditorGUILayout.HorizontalScope())
-                {
-                    if (GUILayout.Button(WorkspaceText.Get("ja_f9d2dd712cf9")))
-                    {
-                        var path = EditorUtility.OpenFilePanel(WorkspaceText.Get("ja_2d17b0fde9e9"),"","png,jpg,jpeg");
-                        if (!string.IsNullOrEmpty(path)) { settings.wallpaper = path; Reload(); EditorAppearanceLayers.Refresh(); }
-                    }
-                    using (new EditorGUI.DisabledScope(string.IsNullOrEmpty(settings.wallpaper)))
-                        if (GUILayout.Button(WorkspaceText.Get("appearanceClearImage"),GUILayout.Width(90))) { settings.wallpaper = ""; Reload(); EditorAppearanceLayers.Refresh(); }
-                }
-                settings.opacity = EditorGUILayout.Slider(WorkspaceText.Get("ja_9fe888383025"),settings.opacity,0,1);
-                settings.darkness = EditorGUILayout.Slider(WorkspaceText.Get("ja_518f4cce511e"),settings.darkness,0,.9f);
-                settings.scaleMode = EditorGUILayout.Popup(WorkspaceText.Get("ja_eec055952380"),settings.scaleMode,new[] { "Cover", "Contain", "Stretch" });
-                settings.alignment = EditorGUILayout.Vector2Field(WorkspaceText.Get("ja_c936d57c015f"),settings.alignment);
-                settings.alignment = new Vector2(Mathf.Clamp01(settings.alignment.x),Mathf.Clamp01(settings.alignment.y));
-            }
-            GUILayout.Space(8);
-            if (GUILayout.Button(WorkspaceText.Get("ja_607b035adb9b")))
-            {
-                settings.wallpaper = ""; settings.theme = 0; settings.opacity = .25f; settings.darkness = .45f;
-                settings.scaleMode = 0; settings.alignment = new Vector2(.5f,.5f); Reload(); EditorAppearanceLayers.Refresh();
-            }
-            if (EditorGUI.EndChangeCheck() && WorkspaceRegistry.IsRunning("appearance")) EditorAppearanceLayers.Refresh();
-            if (Wallpaper && settings.opacity * (1-settings.darkness) < .05f) EditorGUILayout.HelpBox(WorkspaceText.Get("faintWallpaper"),MessageType.Info);
-            if (!string.IsNullOrEmpty(Diagnostic)) EditorGUILayout.HelpBox(Diagnostic,MessageType.Warning);
-        }
-    }
     [UnityEngine.Scripting.APIUpdating.MovedFrom(true, "network.alicelab.avatarutils.workspace", "network.alice-lab.avatar-utils.workspace.editor", "WorkspaceWindow")]
     public sealed class WorkspaceWindow : EditorWindow
     {
@@ -261,7 +173,7 @@ namespace network.alicelab.unityutils.workspace
                 GUILayout.Label(current.DisplayName,pageTitleStyle);
                 GUILayout.FlexibleSpace();
                 if (!(current is IWorkspaceReadOnlyPage))
-                using (new EditorGUI.DisabledScope(!WorkspaceSettings.CanSave))
+                using (new EditorGUI.DisabledScope(!WorkspaceSettings.CanEditFeature(current.Id)))
                 {
                     bool enabled = WorkspaceSettings.IsEnabled(current.Id);
                     bool desired = GUILayout.Toggle(enabled,WorkspaceText.Get("workspaceEnabled"),GUILayout.Width(60));
@@ -276,7 +188,7 @@ namespace network.alicelab.unityutils.workspace
             if (!(current is IWorkspaceReadOnlyPage)) GUILayout.Label(WorkspaceText.Get(WorkspaceRegistry.IsRunning(current.Id) ? "ja_5f1e14921e9d" : "ja_9f2ae12d98ce"),EditorStyles.miniLabel);
             GUILayout.Space(12);
             using (new EditorGUILayout.VerticalScope(cardStyle))
-            using (new EditorGUI.DisabledScope(!(current is IWorkspaceReadOnlyPage) && (!WorkspaceSettings.CanSave || !WorkspaceSettings.IsEnabled(current.Id))))
+            using (new EditorGUI.DisabledScope(!(current is IWorkspaceReadOnlyPage) && (!WorkspaceSettings.CanEditFeature(current.Id) || !WorkspaceSettings.IsEnabled(current.Id))))
             {
                 float priorLabelWidth = EditorGUIUtility.labelWidth;
                 bool priorWideMode = EditorGUIUtility.wideMode;

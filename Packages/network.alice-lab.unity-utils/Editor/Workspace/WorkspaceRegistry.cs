@@ -65,7 +65,7 @@ namespace network.alicelab.unityutils.workspace
         {
             foreach (var pair in Features)
             {
-                bool enabled = WorkspaceSettings.IsEnabled(pair.Key) && WorkspaceSettings.CanSave;
+                bool enabled = WorkspaceSettings.IsEnabled(pair.Key) && WorkspaceSettings.CanEditFeature(pair.Key);
                 if (enabled == Running.Contains(pair.Key)) continue;
                 try
                 {
