@@ -17,15 +17,27 @@ namespace network.alicelab.unityutils.editor
 
         public static (int width, int height) PlanTargetSize(int sourceWidth, int sourceHeight, AliceTextureCompressor component, FrozenTextureOverride frozen = null)
         {
-            float scale = component.ResizeMode == TextureResizeMode.Percentage
-                ? Mathf.Clamp(component.ResizePercentage, 1f, 100f) / 100f
-                : component.MaxSize == MaxTextureSize.Unlimited
-                    ? 1f
-                    : Mathf.Min(1f, (int)component.MaxSize / (float)Mathf.Max(sourceWidth, sourceHeight));
-            if (frozen != null && frozen.OverrideResolution && frozen.ForcedSize != MaxTextureSize.Unlimited)
-                scale = Mathf.Min(1f, (int)frozen.ForcedSize / (float)Mathf.Max(sourceWidth, sourceHeight));
+            bool hasResolutionOverride = frozen != null && frozen.OverrideResolution && frozen.ForcedSize != MaxTextureSize.Unlimited;
+            if (!hasResolutionOverride && component.ResizeMode == TextureResizeMode.Percentage)
+            {
+                float percentageScale = Mathf.Clamp(component.ResizePercentage, 1f, 100f) / 100f;
+                return (RoundToNearestPowerOfTwo(sourceWidth * percentageScale),
+                    RoundToNearestPowerOfTwo(sourceHeight * percentageScale));
+            }
+
+            var maxSize = hasResolutionOverride ? frozen.ForcedSize : component.MaxSize;
+            if (maxSize == MaxTextureSize.Unlimited) return (sourceWidth, sourceHeight);
+
+            float scale = Mathf.Min(1f, (int)maxSize / (float)Mathf.Max(sourceWidth, sourceHeight));
             // Round down so neither edge exceeds the selected limit.
             return (Mathf.Max(1, Mathf.FloorToInt(sourceWidth * scale)), Mathf.Max(1, Mathf.FloorToInt(sourceHeight * scale)));
+        }
+
+        private static int RoundToNearestPowerOfTwo(float size)
+        {
+            int upper = Mathf.NextPowerOfTwo(Mathf.Max(1, Mathf.CeilToInt(size)));
+            int lower = Mathf.Max(1, upper / 2);
+            return size - lower < upper - size ? lower : upper;
         }
     }
 }
