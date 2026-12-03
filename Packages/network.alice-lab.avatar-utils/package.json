@@ -1,12 +1,12 @@
 {
     "name":  "network.alice-lab.avatar-utils",
-    "version":  "2.1.2",
+    "version":  "2.1.3",
     "displayName":  "Alice Avatar Utils",
     "description":  "Non-destructive avatar optimization, diagnostics, snapshots and extensions for VRChat avatars.",
     "unity":  "2022.3",
     "unityRelease":  "22f1",
     "dependencies":  {
-                         "network.alice-lab.unity-utils":  "2.2.0"
+                         "network.alice-lab.unity-utils":  "2.2.1"
                      },
     "keywords":  [
                      "avatar",
@@ -21,7 +21,7 @@
                },
     "license":  "MIT",
     "vpmDependencies":  {
-                            "network.alice-lab.unity-utils":  "2.2.0",
+                            "network.alice-lab.unity-utils":  "2.2.1",
                             "com.vrchat.base":  "\u003e=3.10.0",
                             "com.vrchat.avatars":  "\u003e=3.10.0",
                             "nadena.dev.ndmf":  "\u003e=1.14.0"

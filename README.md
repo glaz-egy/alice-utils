@@ -29,4 +29,4 @@ VCC に `http://127.0.0.1:8765/index.json` を登録します。検証用の Uni
 
 リポジトリ作成後、**Settings → Pages → Source** で **GitHub Actions** を選びます。**Settings → Secrets and variables → Actions → Variables** に公開用メールアドレス `VPM_CONTACT_EMAIL` を設定してください。アドレスは配布一覧とパッケージに掲載されます。
 
-既定ブランチで **Actions → Publish Alice Utils VPM → Run workflow** を実行します。各パッケージの版ごとに ZIP が Releases に追加され、過去版を含む一覧が Pages に公開されます。公開済みのパッケージを変更した場合は、その `package.json` の版を上げてください。Git 管理対象と配布内容の照合は、リポジトリ上でビルドコマンドに `--check-git` を付けてローカルでも実行できます。
+既定ブランチで **Actions → Publish Alice Utils VPM → Run workflow** を実行します。各パッケージの版ごとに ZIP が Releases に追加され、過去版を含む一覧が Pages に公開されます。新しいバージョンを公開するときは、指定されたバージョンを該当パッケージの `package.json` に設定してください。Git 管理対象と配布内容の照合は、リポジトリ上でビルドコマンドに `--check-git` を付けてローカルでも実行できます。

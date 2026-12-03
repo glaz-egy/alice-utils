@@ -91,24 +91,24 @@ namespace network.alicelab.unityutils.workspace
 
         private static void ApplyWindowSurfaces(StyleScope styles, WorkspaceControlColors colors, string windowType)
         {
-            var toolbar = colors.projectToolbar;
+            var toolbar = ToolbarColor(colors.projectToolbar);
             var rows = colors.ListSurfaces;
             if (toolbar.a <= 0 && rows.a <= 0) return;
             switch (windowType)
             {
                 case "UnityEditor.ProjectBrowser":
-                    styles.Apply(toolbar, null, true, EditorStyles.toolbar, Skin("ProjectBrowserTopBarBg"), Skin("ProjectBrowserBottomBarBg"));
+                    styles.ApplySurface(toolbar, EditorStyles.toolbar, Skin("ProjectBrowserTopBarBg"), Skin("ProjectBrowserBottomBarBg"));
                     break;
                 case "UnityEditor.SceneHierarchyWindow":
-                    styles.Apply(toolbar, null, true, EditorStyles.toolbar);
+                    styles.ApplySurface(toolbar, EditorStyles.toolbar);
                     styles.Apply(rows, null, true, Skin("SceneTopBarBg"),
                         NativeStyle("UnityEditor.GameObjectTreeViewGUI+GameObjectStyles", "hoveredItemBackgroundStyle"));
-                    styles.Apply(SelectedTabColor(rows, Color.clear, Color.clear), null, true, Skin("TV Selection"));
+                    styles.Apply(SelectionColor(rows), null, true, Skin("TV Selection"));
                     break;
                 case "UnityEditor.ConsoleWindow":
                     const string console = "UnityEditor.ConsoleWindow+Constants";
-                    styles.Apply(toolbar, null, true, EditorStyles.toolbar, NativeStyle(console, "Toolbar"));
-                    styles.Apply(rows, SelectedTabColor(rows, Color.clear, Color.clear), null, true, NativeStyle(console, "EvenBackground"));
+                    styles.ApplySurface(toolbar, EditorStyles.toolbar, NativeStyle(console, "Toolbar"));
+                    styles.Apply(rows, SelectionColor(rows), null, true, NativeStyle(console, "EvenBackground"));
                     break;
             }
         }
@@ -117,8 +117,8 @@ namespace network.alicelab.unityutils.workspace
         {
             var colors = palette.Controls;
             var body = palette.PickerBackground(EditorGUIUtility.isProSkin);
-            var bar = colors.projectToolbar.a > 0 ? colors.projectToolbar : body;
-            var selected = SelectedTabColor(colors.tabs, colors.selectedTab, colors.ListSurfaces);
+            var bar = colors.projectToolbar.a > 0 ? ToolbarColor(colors.projectToolbar) : body;
+            var selected = SelectionColor(colors.ListSurfaces);
             styles.ApplyInteractive(colors.fields, palette.Text, false, Skin("ToolbarSearchTextField"),
                 Skin("ToolbarSearchTextFieldPopup"), Skin("SearchTextField"),
                 NativeStyle("UnityEditor.IMGUI.Controls.AdvancedDropdownGUI+Styles", "searchFieldStyle"));
@@ -137,8 +137,8 @@ namespace network.alicelab.unityutils.workspace
                 case "UnityEditor.ObjectSelector":
                     styles.Apply(body, palette.Text, true, NativeStyle("UnityEditor.ObjectListArea+Styles", "iconAreaBg"),
                         Skin("PopupCurveSwatchBackground"), Skin("ObjectPickerPreviewBackground"));
-                    styles.Apply(bar, null, true, EditorStyles.toolbar);
-                    styles.Apply(colors.tabs, selected, palette.Text, false, Skin("ObjectPickerTab"));
+                    styles.ApplySurface(bar, EditorStyles.toolbar);
+                    styles.ApplySurface(InactiveTabColor(bar), bar, palette.Text, Skin("ObjectPickerTab"));
                     styles.ApplySelected(selected, palette.Text, Skin("TV Selection"),
                         NativeStyle("UnityEditor.ObjectListArea+Styles", "resultsLabel"),
                         NativeStyle("UnityEditor.ObjectListArea+Styles", "resultsGridLabel"));
@@ -187,43 +187,40 @@ namespace network.alicelab.unityutils.workspace
             catch (TypeInitializationException) { return null; }
         }
 
-        internal static Color SelectedTabColor(Color tabs, Color selected, Color fallback)
+        internal static Color ToolbarColor(Color tint)
         {
-            if (selected.a > 0) return selected;
-            if (tabs.a <= 0) tabs = fallback;
-            var target = tabs.grayscale < .55f ? Color.white : Color.black;
-            var adjusted = Color.Lerp(tabs, target, .18f);
-            adjusted.a = tabs.a;
+            if (tint.a <= 0) return Color.clear;
+            var background = WorkspaceWindow.BackgroundColor(EditorGUIUtility.isProSkin);
+            return (Color32)Color.Lerp(background, new Color(tint.r, tint.g, tint.b), tint.a);
+        }
+
+        private static Color InactiveTabColor(Color toolbar) =>
+            toolbar.a > 0 ? Color.Lerp(toolbar, Color.white, .12f) : Color.clear;
+
+        private static Color SelectionColor(Color background)
+        {
+            var target = background.grayscale < .55f ? Color.white : Color.black;
+            var adjusted = Color.Lerp(background, target, .18f);
+            adjusted.a = background.a;
             return adjusted;
         }
 
         private static void ApplyDock(WorkspaceControlColors colors, Color? text)
         {
-            var inactive = colors.tabs;
-            var selected = SelectedTabColor(inactive, colors.selectedTab, Color.clear);
-            var strip = inactive.a > 0 ? inactive : colors.projectToolbar;
-            if (dockStyles != null || (strip.a <= 0 && selected.a <= 0 && !text.HasValue)) return;
+            var toolbar = ToolbarColor(colors.projectToolbar);
+            if (dockStyles != null || (toolbar.a <= 0 && !text.HasValue)) return;
             dockStyles = new StyleScope();
             const string dock = "UnityEditor.DockArea+Styles";
-            foreach (var style in new[] { NativeStyle(dock, "dragTab"), NativeStyle(dock, "dragTabFirst") })
-            {
-                if (style == null) continue;
-                var baseColor = inactive;
-                // Unity's style painter uses the named skin if the normal state has no texture.
-                if (baseColor.a <= 0 && selected.a > 0 && !style.normal.background)
-                    baseColor = EditorGUIUtility.isProSkin ? new Color32(37, 37, 37, 255) : new Color32(200, 200, 200, 255);
-                dockStyles.Apply(baseColor, selected, null, true, style);
-            }
-            if (strip.a > 0)
+            dockStyles.ApplySurface(InactiveTabColor(toolbar), toolbar, null, NativeStyle(dock, "dragTab"), NativeStyle(dock, "dragTabFirst"));
+            if (toolbar.a > 0)
             {
                 var baseTone = EditorGUIUtility.isProSkin ? Color.black : Color.white;
-                var muted = Color.Lerp(strip, baseTone, .45f);
-                muted.a = strip.a;
+                var muted = Color.Lerp(toolbar, baseTone, .45f);
                 dockStyles.Apply(muted, null, true, NativeStyle(dock, "dockTitleBarStyle"));
             }
             dockStyles.Apply(Color.clear, text, false, NativeStyle(dock, "tabLabel"));
             const string maximized = "UnityEditor.MaximizedHostView+Styles";
-            dockStyles.Apply(selected, null, true, NativeStyle(maximized, "titleBackground"));
+            dockStyles.ApplySurface(toolbar, NativeStyle(maximized, "titleBackground"));
             dockStyles.Apply(Color.clear, text, false, NativeStyle(maximized, "titleLabel"));
             RequestDockRepaint();
         }
@@ -296,28 +293,33 @@ namespace network.alicelab.unityutils.workspace
             internal void ApplySelected(Color selected, Color? text, params GUIStyle[] styles) =>
                 ApplyCore(Color.clear, selected, text, false, true, styles);
 
-            private void ApplyCore(Color color, Color selected, Color? text, bool fill, bool interactive, GUIStyle[] styles)
+            internal void ApplySurface(Color color, params GUIStyle[] styles) => ApplySurface(color, color, null, styles);
+
+            internal void ApplySurface(Color normal, Color selected, Color? text, params GUIStyle[] styles) =>
+                ApplyCore(normal, selected, text, true, false, styles, solid: true);
+
+            private void ApplyCore(Color color, Color selected, Color? text, bool fill, bool interactive, GUIStyle[] styles, bool solid = false)
             {
                 if (color.a <= 0 && selected.a <= 0 && !text.HasValue) return;
                 foreach (var style in styles)
                 {
                     if (style == null) continue;
-                    bool native = nativeColors?.Register(style, color, selected, interactive) == true;
+                    bool native = !solid && nativeColors?.Register(style, color, selected, interactive) == true;
                     var normalColor = native ? Color.clear : color;
                     var selectedColor = native ? Color.clear : selected;
-                    Apply(style.normal, normalColor, text, fill);
-                    Apply(style.hover, interactive ? NativeStyleColors.HoverColor(normalColor) : normalColor, text, fill);
-                    Apply(style.active, normalColor, text, fill);
-                    Apply(style.focused, normalColor, text, fill);
+                    Apply(style.normal, normalColor, text, fill, solid);
+                    Apply(style.hover, interactive ? NativeStyleColors.HoverColor(normalColor) : normalColor, text, fill, solid);
+                    Apply(style.active, normalColor, text, fill, solid);
+                    Apply(style.focused, normalColor, text, fill, solid);
                     // Keep the selected-row text contrast supplied by Unity.
-                    Apply(style.onNormal, selectedColor, null, fill);
-                    Apply(style.onHover, interactive ? NativeStyleColors.HoverColor(selectedColor) : selectedColor, null, fill);
-                    Apply(style.onActive, selectedColor, null, fill);
-                    Apply(style.onFocused, selectedColor, null, fill);
+                    Apply(style.onNormal, selectedColor, null, fill, solid);
+                    Apply(style.onHover, interactive ? NativeStyleColors.HoverColor(selectedColor) : selectedColor, null, fill, solid);
+                    Apply(style.onActive, selectedColor, null, fill, solid);
+                    Apply(style.onFocused, selectedColor, null, fill, solid);
                 }
             }
 
-            private void Apply(GUIStyleState state, Color color, Color? text, bool fill)
+            private void Apply(GUIStyleState state, Color color, Color? text, bool fill, bool solid)
             {
                 bool textChanged = text.HasValue && state.textColor != text.Value;
                 var background = color.a > 0 ? state.background : null;
@@ -327,9 +329,9 @@ namespace network.alicelab.unityutils.workspace
                 changes.Add(new StateChange(state, textChanged, backgroundChanged));
                 if (textChanged) state.textColor = text.Value;
                 if (!backgroundChanged) return;
-                state.background = Tinted(background, color);
+                state.background = Tinted(solid ? null : background, color);
                 if (scaled?.Length > 0)
-                    state.scaledBackgrounds = Array.ConvertAll(scaled, texture => Tinted(texture, color));
+                    state.scaledBackgrounds = solid ? Array.Empty<Texture2D>() : Array.ConvertAll(scaled, texture => Tinted(texture, color));
             }
 
             public void Dispose()
@@ -567,7 +569,7 @@ namespace network.alicelab.unityutils.workspace
 
         internal static void Refresh(EditorWindow[] windows, WorkspaceControlColors colors)
         {
-            if (colors.projectToolbar.a <= 0 && colors.buttons.a <= 0 && colors.dropdowns.a <= 0 && colors.selectedTab.a <= 0) return;
+            if (colors.projectToolbar.a <= 0 && colors.buttons.a <= 0 && colors.dropdowns.a <= 0) return;
             Current.Clear();
             if (ActiveToolbar?.GetValue(null) is Object toolbar && toolbar && ToolbarRoot?.GetValue(toolbar) is VisualElement main)
                 ApplyToolbar(main.Q("ToolbarContainerContent"), colors);
@@ -597,7 +599,7 @@ namespace network.alicelab.unityutils.workspace
         private static void ApplyToolbar(VisualElement bar, WorkspaceControlColors colors)
         {
             if (bar == null) return;
-            Apply(bar, colors.projectToolbar);
+            Apply(bar, EditorThemeColors.ToolbarColor(colors.projectToolbar));
             var dropdown = colors.dropdowns.a > 0 ? colors.dropdowns : colors.buttons;
             if (colors.buttons.a > 0 || colors.dropdowns.a > 0)
                 bar.Query<Button>(className: "unity-toolbar-button").ForEach(button =>
@@ -606,33 +608,20 @@ namespace network.alicelab.unityutils.workspace
                     Apply(button, button.Q(className: "unity-icon-arrow") != null ? dropdown : colors.buttons, interactive: true);
                 });
             bar.Query<Toggle>(className: "unity-toolbar-toggle").ForEach(toggle =>
-                ApplyToggle(toggle, toggle.value, colors.buttons, colors.selectedTab));
+                ApplyToggle(toggle, toggle.value, colors.buttons));
             bar.Query<BaseField<bool>>(className: "unity-dropdown-toggle").ForEach(toggle =>
             {
-                ApplyToggle(toggle.Q(className: "unity-dropdown-toggle__toggle"), toggle.value, colors.buttons, colors.selectedTab);
-                ApplyToggle(toggle.Q(className: "unity-dropdown-toggle__dropdown"), toggle.value, dropdown, colors.selectedTab);
+                ApplyToggle(toggle.Q(className: "unity-dropdown-toggle__toggle"), toggle.value, colors.buttons);
+                ApplyToggle(toggle.Q(className: "unity-dropdown-toggle__dropdown"), toggle.value, dropdown);
             });
         }
 
-        private static void ApplyToggle(VisualElement element, bool active, Color normal, Color selected)
+        private static void ApplyToggle(VisualElement element, bool active, Color normal)
         {
-            if (!active || (normal.a <= 0 && selected.a <= 0))
-            {
-                Apply(element, normal, interactive: true);
-                return;
-            }
-            if (normal.a <= 0) normal = WorkspaceWindow.BackgroundColor(EditorGUIUtility.isProSkin);
-            Apply(element, ActiveControlColor(normal, selected), interactive: true);
-        }
-
-        internal static Color ActiveControlColor(Color normal, Color selected)
-        {
-            var hover = NativeStyleColors.HoverColor(normal);
-            if (selected.a <= 0 || Mathf.Abs(selected.grayscale - normal.grayscale) < .20f
-                || Mathf.Abs(selected.grayscale - hover.grayscale) < .18f)
-                selected = Color.Lerp(normal, normal.grayscale < .5f ? Color.white : Color.black, .55f);
-            selected.a = 1;
-            return selected;
+            if (normal.a <= 0) return;
+            var color = active ? Color.Lerp(normal, normal.grayscale < .5f ? Color.white : Color.black, .55f) : normal;
+            if (active) color.a = 1;
+            Apply(element, color, interactive: true);
         }
 
         private static void Apply(VisualElement element, Color color, bool interactive = false)

@@ -12,7 +12,6 @@ namespace network.alicelab.unityutils.editor.services
 
         internal static string CreateOperationDirectory(GameObject target, string operationId, DateTime localTime)
         {
-            if (UnityUtilsSettings.LegacyCopyRequired) throw new InvalidOperationException("Project Settings > Alice Unity Utilsで旧Core設定をコピーしてから実行してください。");
             var basePath = UnityUtilsSettings.instance.EffectiveGeneratedAssetPath.TrimEnd('/');
             var targetId = Sanitize(target.name) + "_" + Math.Abs(target.GetInstanceID()).ToString("x");
             var operation = $"{Sanitize(operationId)}_{localTime:yyyyMMdd_HHmmss}_{Guid.NewGuid():N}";

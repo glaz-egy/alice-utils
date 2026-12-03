@@ -1,3 +1,4 @@
+using System;
 using UnityEditor;
 
 namespace network.alicelab.unityutils.editor.services
@@ -11,16 +12,20 @@ namespace network.alicelab.unityutils.editor.services
             {
                 guiHandler = _ =>
                 {
-                    if (UnityUtilsSettings.LegacyCopyRequired)
+                    EditorGUILayout.HelpBox("この設定は同じユーザーの Unity プロジェクト間で共有されます。", MessageType.Info);
+                    try
                     {
-                        EditorGUILayout.HelpBox("旧Core設定が見つかりました。元ファイルを残したまま新保存先へコピーすると引き継げます。コピー後はスクリプトを再読み込みします。", MessageType.Info);
-                        if (UnityEngine.GUILayout.Button("旧Core設定を新しい保存先へコピー")) UnityUtilsSettings.CopyLegacySettings();
-                        return;
+                        var settings = UnityUtilsSettings.instance;
+                        EditorGUI.BeginChangeCheck();
+                        var path = EditorGUILayout.TextField("Generated Asset Path", settings.EffectiveGeneratedAssetPath);
+                        if (!EditorGUI.EndChangeCheck()) return;
+
+                        var previous = settings.GeneratedAssetPath;
+                        settings.GeneratedAssetPath = path;
+                        try { settings.SaveSettings(); }
+                        catch { settings.GeneratedAssetPath = previous; throw; }
                     }
-                    var settings = UnityUtilsSettings.instance;
-                    EditorGUI.BeginChangeCheck();
-                    settings.GeneratedAssetPath = EditorGUILayout.TextField("Generated Asset Path", settings.EffectiveGeneratedAssetPath);
-                    if (EditorGUI.EndChangeCheck()) settings.SaveSettings();
+                    catch (Exception e) { EditorGUILayout.HelpBox(e.Message, MessageType.Error); }
                 },
                 keywords = new System.Collections.Generic.HashSet<string>(new[] { "generated", "assets", "output" })
             };
