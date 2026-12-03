@@ -9,10 +9,10 @@ namespace network.alicelab.unityutils.workspace
         private static readonly WorkspaceThemePalette Native = new WorkspaceThemePalette(Color.clear, new WorkspaceControlColors(), null);
         private static readonly WorkspaceThemePalette Dark = CreatePreset(
             new Color32(12, 14, 18, 100), new Color32(46, 49, 55, 225), new Color32(39, 42, 48, 225),
-            new Color32(67, 71, 79, 210), new Color32(30, 33, 38, 210), new Color32(50, 54, 62, 220), new Color32(228, 231, 237, 255));
+            new Color32(67, 71, 79, 210), new Color32(30, 33, 38, 210), new Color32(228, 231, 237, 255));
         private static readonly WorkspaceThemePalette Blue = CreatePreset(
             new Color32(24, 47, 78, 96), new Color32(48, 66, 92, 225), new Color32(43, 59, 80, 225),
-            new Color32(63, 88, 121, 215), new Color32(31, 46, 65, 210), new Color32(50, 70, 98, 220), new Color32(227, 238, 255, 255));
+            new Color32(63, 88, 121, 215), new Color32(31, 46, 65, 210), new Color32(227, 238, 255, 255));
 
         internal readonly Color Tint;
         internal readonly WorkspaceControlColors Controls;
@@ -34,14 +34,13 @@ namespace network.alicelab.unityutils.workspace
             Text = text;
         }
 
-        private static WorkspaceThemePalette CreatePreset(Color tint, Color header, Color component, Color buttons, Color fields, Color tabs, Color text) =>
+        private static WorkspaceThemePalette CreatePreset(Color tint, Color header, Color component, Color buttons, Color fields, Color text) =>
             new WorkspaceThemePalette(tint, new WorkspaceControlColors
             {
                 inspectorHeader = header,
                 componentHeader = component,
                 buttons = buttons,
                 fields = fields,
-                tabs = tabs,
                 projectToolbar = header,
                 sdkBuildPanel = component,
                 sdkIssueCard = component

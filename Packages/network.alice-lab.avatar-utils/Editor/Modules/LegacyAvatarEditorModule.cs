@@ -20,7 +20,7 @@ namespace network.alicelab.unityutils.editor.modules
     }
     public sealed class AvatarStandardEditorModule : IEditorModule
     {
-        public ModuleDescriptor Descriptor => new ModuleDescriptor("network.alice-lab.avatar-utils.standard", "アバター標準機能", "2.1.2", FeatureArea.Avatar);
+        public ModuleDescriptor Descriptor => new ModuleDescriptor("network.alice-lab.avatar-utils.standard", "アバター標準機能", "2.1.3", FeatureArea.Avatar);
         public IReadOnlyList<IFeatureDefinition> GetFeatures() => ModuleRegistry.Modules.Where(module => module.Category != AvatarToolCategory.Extension).Select(LegacyAvatarFeature.Wrap).ToArray();
     }
     internal class LegacyAvatarFeature : IFeatureDefinition, IFeatureRequirements

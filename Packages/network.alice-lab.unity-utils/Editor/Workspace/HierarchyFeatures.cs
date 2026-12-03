@@ -61,8 +61,8 @@ namespace network.alicelab.unityutils.workspace
     {
         public string Id => "sceneVisibility";
         public string DisplayName => WorkspaceText.Get("ja_f74b8e18700e");
-        public void Start() { Stop(); HierarchyLeftGutter.Register(Id, Draw); SceneVisibilityManager.visibilityChanged += Repaint; }
-        public void Stop() { HierarchyLeftGutter.Unregister(Id); SceneVisibilityManager.visibilityChanged -= Repaint; }
+        public void Start() { Stop(); HierarchyLeftGutter.Register(Id, Draw); Undo.undoRedoPerformed += Repaint; }
+        public void Stop() { HierarchyLeftGutter.Unregister(Id); Undo.undoRedoPerformed -= Repaint; }
         private static void Repaint() => EditorApplication.RepaintHierarchyWindow();
         public void DrawSettings()
         {
@@ -73,17 +73,33 @@ namespace network.alicelab.unityutils.workspace
         {
             var obj = EditorUtility.InstanceIDToObject(id) as GameObject;
             if (!obj) return;
-            bool hidden = SceneVisibilityManager.instance.IsHidden(obj);
             using (new EditorGUI.DisabledScope(!HierarchyTargets.Editable(obj)))
-                if (GUI.Button(new Rect(row.xMin + 21, row.y, 21, row.height), new GUIContent(hidden ? "H" : "V", WorkspaceText.Get("ja_a5973a5776bb")), EditorStyles.miniButton)) Toggle(obj);
+                if (GUI.Button(new Rect(row.xMin + 21, row.y, 21, row.height), new GUIContent(obj.activeSelf ? "V" : "H", WorkspaceText.Get("ja_a5973a5776bb")), EditorStyles.miniButton)) Toggle(obj);
         }
         public static void Toggle(GameObject clicked)
         {
-            if (!clicked) return;
-            bool hidden = SceneVisibilityManager.instance.IsHidden(clicked);
-            foreach (var obj in HierarchyTargets.For(clicked).Where(HierarchyTargets.Editable))
-                if (hidden) SceneVisibilityManager.instance.Show(obj, WorkspaceSettings.Personal.includeDescendants);
-                else SceneVisibilityManager.instance.Hide(obj, WorkspaceSettings.Personal.includeDescendants);
+            if (!HierarchyTargets.Editable(clicked)) return;
+            bool active = !clicked.activeSelf;
+            var targets = HierarchyTargets.For(clicked).Where(HierarchyTargets.Editable);
+            if (WorkspaceSettings.Personal.includeDescendants)
+                targets = targets.SelectMany(root => root.GetComponentsInChildren<Transform>(true).Select(child => child.gameObject))
+                    .Where(HierarchyTargets.Editable).Distinct();
+            var changed = targets.Where(obj => obj.activeSelf != active).ToArray();
+            if (changed.Length == 0) return;
+
+            const string undoName = "Toggle GameObject Active State";
+            Undo.IncrementCurrentGroup();
+            int group = Undo.GetCurrentGroup();
+            Undo.SetCurrentGroupName(undoName);
+            Undo.RecordObjects(changed, undoName);
+            foreach (var obj in changed)
+            {
+                if (!obj) continue;
+                obj.SetActive(active);
+                PrefabUtility.RecordPrefabInstancePropertyModifications(obj);
+                EditorSceneManager.MarkSceneDirty(obj.scene);
+            }
+            Undo.CollapseUndoOperations(group);
             Repaint();
         }
     }

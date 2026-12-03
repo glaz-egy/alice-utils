@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using network.alicelab.unityutils.editor.services;
 using UnityEditor;
 using UnityEngine;
 
@@ -12,7 +13,8 @@ namespace network.alicelab.unityutils.workspace
         private static readonly Dictionary<string, Decoration> Cache = new Dictionary<string, Decoration>();
         private static readonly List<Texture2D> OwnedPreviews = new List<Texture2D>();
         private static readonly Dictionary<string, Texture2D> ExternalPreviews = new Dictionary<string, Texture2D>();
-        internal const string PreviewFolder = "UserSettings/AliceUnityWorkspaceThumbnails";
+        private const string LegacyPreviewFolder = "UserSettings/AliceUnityWorkspaceThumbnails";
+        internal static readonly string PreviewFolder = UnityUtilsPreferences.PathFor("Thumbnails");
         public string Id => "folderStyles";
         public string DisplayName => WorkspaceText.Get("ja_64b05568ca0d");
         public void Start()
@@ -39,6 +41,22 @@ namespace network.alicelab.unityutils.workspace
             ExternalPreviews.Clear();
         }
         private static void Queue() { EditorApplication.delayCall -= Rebuild; EditorApplication.delayCall += Rebuild; }
+
+        private static string LegacyPreviewPath(string name) => UnityUtilsPaths.ReadPath(LegacyPreviewFolder + "/" + name);
+
+        internal static void MigratePreviews(SharedWorkspaceSettings settings)
+        {
+            foreach (var style in settings.folders)
+            {
+                var name = style.previewCacheName;
+                if (string.IsNullOrEmpty(name) || Path.GetFileName(name) != name) continue;
+                var source = LegacyPreviewPath(name);
+                var destination = Path.Combine(PreviewFolder, name);
+                if (File.Exists(destination) || !File.Exists(source) || new FileInfo(source).Length > 1024 * 1024) continue;
+                try { UnityUtilsPreferences.WriteFile(destination, temp => File.Copy(source, temp), replace: false); }
+                catch (IOException) when (File.Exists(destination)) { }
+            }
+        }
         public static FolderStyle Resolve(string guid, string path)
         {
             var settings = WorkspaceSettings.Shared;
@@ -75,7 +93,8 @@ namespace network.alicelab.unityutils.workspace
                     else
                     {
                     ExternalPreviews[style.previewCacheName] = null;
-                    var cached = UnityUtilsPaths.ReadPath(Path.Combine(PreviewFolder, style.previewCacheName).Replace('\\','/'));
+                    var cached = PreviewFolder == null ? null : Path.Combine(PreviewFolder, style.previewCacheName);
+                    if (!File.Exists(cached)) cached = LegacyPreviewPath(style.previewCacheName);
                     Texture2D texture = null;
                     try
                     {
@@ -200,6 +219,7 @@ namespace network.alicelab.unityutils.workspace
         }
         internal static string CachePreview(string path)
         {
+            if (FolderStylesFeature.PreviewFolder == null) throw new InvalidOperationException(WorkspaceText.Get("workspacePathUnavailable"));
             if (new FileInfo(path).Length > 16 * 1024 * 1024) throw new InvalidDataException(WorkspaceText.Get("ja_4c6cc39f1236"));
             var source = new Texture2D(2,2) { hideFlags = HideFlags.HideAndDontSave };
             Texture2D result = null;

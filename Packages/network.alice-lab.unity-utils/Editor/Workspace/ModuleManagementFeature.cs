@@ -29,7 +29,7 @@ namespace network.alicelab.unityutils.workspace
     }
     public sealed class WorkspaceEditorModule : IEditorModule
     {
-        public ModuleDescriptor Descriptor => new ModuleDescriptor("network.alice-lab.unity-utils.workspace.features", "作業環境", "2.2.0", FeatureArea.Common);
+        public ModuleDescriptor Descriptor => new ModuleDescriptor("network.alice-lab.unity-utils.workspace.features", "作業環境", "2.2.1", FeatureArea.Common);
         public IReadOnlyList<IFeatureDefinition> GetFeatures() => WorkspaceRegistry.All.Where(feature => !(feature is IWorkspaceReadOnlyPage)).Select(feature => (IFeatureDefinition)new WorkspaceFeatureAdapter(feature)).ToArray();
         private sealed class WorkspaceFeatureAdapter : IFeatureDefinition
         {
